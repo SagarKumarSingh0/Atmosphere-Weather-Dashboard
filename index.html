@@ -1,0 +1,728 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark" data-weather="sunny">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Atmosphere Weather Dashboard — Real-time global weather forecasting, air quality analytics, interactive charts, and community feedback." />
+  <title>Atmosphere — Premium Weather Dashboard</title>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js" defer></script>
+
+  <!-- Main Stylesheet -->
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <!-- Dynamic Weather Ambient Layer -->
+  <div class="weather-backdrop" aria-hidden="true">
+    <div class="backdrop-gradient"></div>
+    <div class="backdrop-orb orb-1"></div>
+    <div class="backdrop-orb orb-2"></div>
+    <div class="weather-particles" id="weatherParticles"></div>
+  </div>
+
+  <!-- Navigation Bar -->
+  <header class="navbar" id="navbar">
+    <div class="container nav-container">
+      <a href="#home" class="brand-logo" aria-label="Atmosphere Weather Dashboard Home">
+        <span class="logo-icon">
+          <svg viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="15" cy="14" r="6" fill="url(#logoSun)" />
+            <path d="M11 26h14.5a5.5 5.5 0 0 0 .5-10.98A8 8 0 0 0 10.2 17.5 4.5 4.5 0 0 0 11 26Z" fill="url(#logoCloud)" />
+            <defs>
+              <linearGradient id="logoSun" x1="9" y1="8" x2="21" y2="20" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#FDE047" />
+                <stop offset="1" stop-color="#F59E0B" />
+              </linearGradient>
+              <linearGradient id="logoCloud" x1="6" y1="14" x2="30" y2="27" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#38BDF8" />
+                <stop offset="1" stop-color="#8B5CF6" />
+              </linearGradient>
+            </defs>
+          </svg>
+        </span>
+        <span class="logo-text">Weather<span class="accent">Dashboard</span></span>
+      </a>
+
+      <nav class="nav-links" id="navLinks" aria-label="Main Navigation">
+        <a href="#home" class="nav-link active" data-section="home">Home</a>
+        <a href="#forecast" class="nav-link" data-section="forecast">Forecast</a>
+        <a href="#details" class="nav-link" data-section="details">Weather Details</a>
+        <a href="#feedback" class="nav-link" data-section="feedback">Feedback</a>
+        <a href="#about" class="nav-link" data-section="about">About</a>
+      </nav>
+
+      <div class="nav-actions">
+        <!-- Unit Toggle -->
+        <div class="unit-toggle" role="group" aria-label="Temperature Unit">
+          <button type="button" class="unit-btn active" id="unitC" data-unit="C">°C</button>
+          <button type="button" class="unit-btn" id="unitF" data-unit="F">°F</button>
+        </div>
+
+        <!-- Theme Toggle -->
+        <button type="button" class="icon-btn" id="themeToggle" aria-label="Toggle Dark and Light Mode" title="Toggle Dark/Light Mode">
+          <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+          </svg>
+          <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+        </button>
+
+        <!-- Quick Feedback CTA -->
+        <button type="button" class="btn btn-primary btn-sm nav-feedback-cta" id="openFeedbackNavBtn">
+          Give Feedback
+        </button>
+
+        <!-- Mobile Hamburger -->
+        <button type="button" class="hamburger" id="hamburgerBtn" aria-label="Open Navigation Menu" aria-expanded="false">
+          <span></span>
+          <span></span>
+          <span></span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Mobile Drawer -->
+    <div class="mobile-menu" id="mobileMenu" aria-hidden="true">
+      <div class="mobile-menu-inner">
+        <a href="#home" class="mobile-nav-link active" data-section="home">Home</a>
+        <a href="#forecast" class="mobile-nav-link" data-section="forecast">Forecast</a>
+        <a href="#details" class="mobile-nav-link" data-section="details">Weather Details</a>
+        <a href="#feedback" class="mobile-nav-link" data-section="feedback">Feedback</a>
+        <a href="#about" class="mobile-nav-link" data-section="about">About</a>
+        <button type="button" class="btn btn-primary mobile-feedback-btn" id="openFeedbackMobileBtn">
+          Submit Feedback
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Toast Container -->
+  <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+
+  <!-- Main Content -->
+  <main>
+    <!-- HERO / CURRENT WEATHER SECTION -->
+    <section id="home" class="hero-section">
+      <div class="container">
+        <!-- Search & Location Toolbar -->
+        <div class="search-toolbar reveal">
+          <div class="search-box-wrapper">
+            <div class="search-input-group">
+              <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="11" cy="11" r="8"></circle>
+                <path d="m21 21-4.3-4.3"></path>
+              </svg>
+              <input
+                type="text"
+                id="citySearchInput"
+                class="search-input"
+                placeholder="Search any city worldwide (e.g., New Delhi, Tokyo, London)..."
+                autocomplete="off"
+                aria-label="Search city"
+                aria-autocomplete="list"
+                aria-controls="autocompleteList"
+              />
+              <button type="button" class="clear-search-btn hidden" id="clearSearchBtn" aria-label="Clear search">&times;</button>
+            </div>
+            <ul class="autocomplete-list hidden" id="autocompleteList" role="listbox"></ul>
+          </div>
+
+          <button type="button" class="btn btn-glass location-btn" id="locateMeBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="3 11 22 2 13 21 11 13 3 11"></polygon>
+            </svg>
+            <span>Use My Current Location</span>
+          </button>
+        </div>
+
+        <!-- Error Banner -->
+        <div class="error-banner hidden" id="weatherErrorBanner" role="alert">
+          <div class="error-banner-text">
+            <strong>Unable to load weather data.</strong>
+            <span id="weatherErrorText">Please check your connection and try again.</span>
+          </div>
+          <button type="button" class="btn btn-sm btn-glass" id="retryWeatherBtn">Retry</button>
+        </div>
+
+        <!-- Loading Skeleton for Hero -->
+        <div class="glass-card hero-card skeleton-card" id="heroSkeleton">
+          <div class="hero-skeleton-grid">
+            <div>
+              <div class="skeleton skeleton-title"></div>
+              <div class="skeleton skeleton-subtitle"></div>
+              <div class="skeleton skeleton-temp"></div>
+            </div>
+            <div class="skeleton skeleton-circle"></div>
+          </div>
+        </div>
+
+        <!-- Live Current Weather Card -->
+        <div class="glass-card hero-card hidden reveal" id="heroWeatherCard">
+          <div class="hero-top">
+            <div class="location-meta">
+              <div class="location-badge">
+                <span class="pulse-dot"></span>
+                <span>Live Weather</span>
+              </div>
+              <h1 class="city-name" id="currentCity">--</h1>
+              <p class="date-time" id="currentDateTime">--</p>
+            </div>
+            <div class="hero-status-pill" id="weatherConditionPill">
+              <span id="currentConditionText">--</span>
+            </div>
+          </div>
+
+          <div class="hero-main">
+            <div class="temp-block">
+              <div class="temp-display-row">
+                <span class="current-temp" id="currentTemp">--°</span>
+                <div class="temp-meta-stack">
+                  <div class="feels-like">Feels like <strong id="feelsLikeTemp">--°</strong></div>
+                  <div class="high-low">
+                    <span class="hi">H: <strong id="todayHigh">--°</strong></span>
+                    <span class="divider">•</span>
+                    <span class="lo">L: <strong id="todayLow">--°</strong></span>
+                  </div>
+                </div>
+              </div>
+              <p class="weather-summary-line" id="weatherSummaryLine">
+                Fetching atmospheric insights...
+              </p>
+            </div>
+
+            <div class="hero-icon-wrapper" id="currentWeatherIcon" aria-hidden="true"></div>
+          </div>
+
+          <!-- Quick Highlights Strip -->
+          <div class="hero-quick-strip">
+            <div class="quick-stat">
+              <span class="quick-label">Rain Chance</span>
+              <span class="quick-value" id="quickRainChance">--%</span>
+            </div>
+            <div class="quick-stat">
+              <span class="quick-label">Wind</span>
+              <span class="quick-value" id="quickWind">-- km/h</span>
+            </div>
+            <div class="quick-stat">
+              <span class="quick-label">Humidity</span>
+              <span class="quick-value" id="quickHumidity">--%</span>
+            </div>
+            <div class="quick-stat">
+              <span class="quick-label">Air Quality</span>
+              <span class="quick-value" id="quickAqi">--</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- FORECAST SECTION (HOURLY + 5-DAY + CHARTS) -->
+    <section id="forecast" class="section">
+      <div class="container">
+        <!-- Hourly Forecast -->
+        <div class="section-header reveal">
+          <div>
+            <span class="section-eyebrow">24-Hour Outlook</span>
+            <h2 class="section-title">Hourly Forecast</h2>
+          </div>
+          <div class="scroll-controls" aria-label="Scroll hourly forecast">
+            <button type="button" class="icon-btn icon-btn-sm" id="hourlyPrevBtn" aria-label="Scroll left">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"></polyline></svg>
+            </button>
+            <button type="button" class="icon-btn icon-btn-sm" id="hourlyNextBtn" aria-label="Scroll right">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"></polyline></svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="hourly-strip" id="hourlyForecastList" aria-label="Hourly weather forecast">
+          <!-- Populated dynamically with skeleton or cards -->
+        </div>
+
+        <!-- 5-Day Forecast -->
+        <div class="section-header mt-section reveal">
+          <div>
+            <span class="section-eyebrow">Extended Outlook</span>
+            <h2 class="section-title">5-Day Forecast</h2>
+          </div>
+        </div>
+
+        <div class="five-day-grid" id="fiveDayGrid">
+          <!-- Populated dynamically -->
+        </div>
+
+        <!-- Analytics Charts -->
+        <div class="section-header mt-section reveal">
+          <div>
+            <span class="section-eyebrow">Data Visualization</span>
+            <h2 class="section-title">Weather Analytics &amp; Trends</h2>
+          </div>
+        </div>
+
+        <div class="charts-grid reveal">
+          <div class="glass-card chart-card">
+            <div class="chart-header">
+              <div>
+                <h3>Temperature Trend</h3>
+                <p>Next 24 hours progression</p>
+              </div>
+              <span class="chart-badge" id="tempChartUnitBadge">°C</span>
+            </div>
+            <div class="chart-canvas-wrap">
+              <canvas id="temperatureChart"></canvas>
+            </div>
+          </div>
+
+          <div class="glass-card chart-card">
+            <div class="chart-header">
+              <div>
+                <h3>Humidity Trend</h3>
+                <p>Relative moisture over 24 hours</p>
+              </div>
+              <span class="chart-badge">%</span>
+            </div>
+            <div class="chart-canvas-wrap">
+              <canvas id="humidityChart"></canvas>
+            </div>
+          </div>
+
+          <div class="glass-card chart-card chart-card-wide">
+            <div class="chart-header">
+              <div>
+                <h3>5-Day Weather Comparison</h3>
+                <p>Daily High vs. Low temperatures with precipitation probability</p>
+              </div>
+              <span class="chart-badge">5 Days</span>
+            </div>
+            <div class="chart-canvas-wrap chart-canvas-tall">
+              <canvas id="comparisonChart"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- WEATHER DETAILS SECTION -->
+    <section id="details" class="section">
+      <div class="container">
+        <div class="section-header reveal">
+          <div>
+            <span class="section-eyebrow">Atmospheric Telemetry</span>
+            <h2 class="section-title">Weather Details</h2>
+          </div>
+        </div>
+
+        <div class="details-grid" id="weatherDetailsGrid">
+          <!-- 8 Individual Metric Cards -->
+          <article class="glass-card detail-card reveal">
+            <div class="detail-top">
+              <span class="detail-label">Humidity</span>
+              <span class="detail-icon icon-sky">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"></path></svg>
+              </span>
+            </div>
+            <div class="detail-value" id="detailHumidity">--%</div>
+            <div class="detail-sub" id="detailHumidityDesc">Calculating...</div>
+          </article>
+
+          <article class="glass-card detail-card reveal">
+            <div class="detail-top">
+              <span class="detail-label">Wind Speed</span>
+              <span class="detail-icon icon-purple">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9.59 4.59A2 2 0 1 1 11 8H2m10.59 11.41A2 2 0 1 0 14 16H2m15.73-8.27A2.5 2.5 0 1 1 19.5 12H2"></path></svg>
+              </span>
+            </div>
+            <div class="detail-value" id="detailWind">-- km/h</div>
+            <div class="detail-sub" id="detailWindDesc">Direction: --</div>
+          </article>
+
+          <article class="glass-card detail-card reveal">
+            <div class="detail-top">
+              <span class="detail-label">Atmospheric Pressure</span>
+              <span class="detail-icon icon-sky">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><path d="m16.24 7.76-2.12 6.36-6.36 2.12 2.12-6.36 6.36-2.12z"></path></svg>
+              </span>
+            </div>
+            <div class="detail-value" id="detailPressure">-- hPa</div>
+            <div class="detail-sub" id="detailPressureDesc">Sea-level standard</div>
+          </article>
+
+          <article class="glass-card detail-card reveal">
+            <div class="detail-top">
+              <span class="detail-label">Visibility</span>
+              <span class="detail-icon icon-purple">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+              </span>
+            </div>
+            <div class="detail-value" id="detailVisibility">-- km</div>
+            <div class="detail-sub" id="detailVisibilityDesc">Surface clarity</div>
+          </article>
+
+          <article class="glass-card detail-card reveal">
+            <div class="detail-top">
+              <span class="detail-label">UV Index</span>
+              <span class="detail-icon icon-amber">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"></circle><line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line><line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line></svg>
+              </span>
+            </div>
+            <div class="detail-value" id="detailUv">--</div>
+            <div class="detail-sub" id="detailUvDesc">Solar exposure level</div>
+          </article>
+
+          <article class="glass-card detail-card reveal">
+            <div class="detail-top">
+              <span class="detail-label">Sunrise</span>
+              <span class="detail-icon icon-amber">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 18a5 5 0 0 0-10 0"></path><line x1="12" y1="2" x2="12" y2="9"></line><line x1="4.22" y1="10.22" x2="5.64" y2="11.64"></line><line x1="1" y1="18" x2="3" y2="18"></line><line x1="21" y1="18" x2="23" y2="18"></line><line x1="18.36" y1="11.64" x2="19.78" y2="10.22"></line><line x1="23" y1="22" x2="1" y2="22"></line><polyline points="8 6 12 2 16 6"></polyline></svg>
+              </span>
+            </div>
+            <div class="detail-value" id="detailSunrise">--:--</div>
+            <div class="detail-sub">Local morning light</div>
+          </article>
+
+          <article class="glass-card detail-card reveal">
+            <div class="detail-top">
+              <span class="detail-label">Sunset</span>
+              <span class="detail-icon icon-rose">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 18a5 5 0 0 0-10 0"></path><line x1="12" y1="9" x2="12" y2="2"></line><line x1="4.22" y1="10.22" x2="5.64" y2="11.64"></line><line x1="1" y1="18" x2="3" y2="18"></line><line x1="21" y1="18" x2="23" y2="18"></line><line x1="18.36" y1="11.64" x2="19.78" y2="10.22"></line><line x1="23" y1="22" x2="1" y2="22"></line><polyline points="16 5 12 9 8 5"></polyline></svg>
+              </span>
+            </div>
+            <div class="detail-value" id="detailSunset">--:--</div>
+            <div class="detail-sub">Local dusk transition</div>
+          </article>
+
+          <article class="glass-card detail-card reveal">
+            <div class="detail-top">
+              <span class="detail-label">Air Quality Index</span>
+              <span class="detail-icon icon-emerald">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12h6a2 2 0 1 0-2-2"></path><path d="M2 17h12a2 2 0 1 1-2 2"></path><path d="M2 7h15a3 3 0 1 0-3-3"></path></svg>
+              </span>
+            </div>
+            <div class="detail-value" id="detailAqi">--</div>
+            <div class="detail-sub" id="detailAqiDesc">US EPA AQI Scale</div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- FEEDBACK & REVIEWS SECTION -->
+    <section id="feedback" class="section">
+      <div class="container">
+        <div class="section-header reveal">
+          <div>
+            <span class="section-eyebrow">Community Voice</span>
+            <h2 class="section-title">Feedback &amp; Reviews</h2>
+          </div>
+          <div class="feedback-header-actions">
+            <button type="button" class="btn btn-glass btn-sm" id="toggleAdminBtn" title="Manage submitted feedback">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+              </svg>
+              <span id="adminBtnLabel">Admin Mode</span>
+            </button>
+            <button type="button" class="btn btn-primary btn-sm" id="openFeedbackSectionBtn">
+              + Share Your Feedback
+            </button>
+          </div>
+        </div>
+
+        <!-- Feedback Summary Card -->
+        <div class="glass-card feedback-summary-card reveal">
+          <div class="summary-score-block">
+            <div class="avg-rating-number" id="avgRatingValue">0.0</div>
+            <div class="avg-stars" id="avgRatingStars" aria-label="Average rating">★★★★★</div>
+            <div class="total-reviews-label">
+              Based on <strong id="totalFeedbackCount">0</strong> verified user submissions
+            </div>
+          </div>
+
+          <div class="summary-controls-block">
+            <div class="filter-bar" role="group" aria-label="Filter feedback by category">
+              <button type="button" class="filter-chip active" data-category="All">All</button>
+              <button type="button" class="filter-chip" data-category="General Feedback">General Feedback</button>
+              <button type="button" class="filter-chip" data-category="Bug Report">Bug Report</button>
+              <button type="button" class="filter-chip" data-category="UI/UX Suggestion">UI/UX Suggestion</button>
+              <button type="button" class="filter-chip" data-category="Feature Request">Feature Request</button>
+              <button type="button" class="filter-chip" data-category="Weather Data Issue">Weather Data Issue</button>
+            </div>
+            <div class="storage-indicator" id="storageIndicator">
+              <span class="status-dot"></span>
+              <span id="storageIndicatorText">Connecting to feedback service...</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Admin Banner (Visible only when Admin is unlocked) -->
+        <div class="admin-banner hidden" id="adminBanner">
+          <div>
+            <strong>Admin Moderation Active</strong> — You can filter submissions by category and remove inappropriate entries. Private email addresses are never displayed publicly.
+          </div>
+          <button type="button" class="btn btn-sm btn-glass" id="exitAdminBtn">Exit Admin</button>
+        </div>
+
+        <!-- Feedback Cards Grid -->
+        <div class="feedback-grid" id="feedbackList">
+          <!-- Populated exclusively from genuine submitted feedback -->
+        </div>
+
+        <!-- Genuine Empty State -->
+        <div class="glass-card empty-feedback-card hidden" id="emptyFeedbackState">
+          <div class="empty-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+            </svg>
+          </div>
+          <h3 id="emptyFeedbackTitle">No feedback submitted yet</h3>
+          <p id="emptyFeedbackDesc">
+            We display only genuine user submissions — never fabricated reviews. Be the first to share your experience or suggest a feature!
+          </p>
+          <button type="button" class="btn btn-primary" id="firstFeedbackBtn">Write the First Review</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ABOUT SECTION -->
+    <section id="about" class="section">
+      <div class="container">
+        <div class="section-header reveal">
+          <div>
+            <span class="section-eyebrow">Platform Overview</span>
+            <h2 class="section-title">About Weather Dashboard</h2>
+          </div>
+        </div>
+
+        <div class="glass-card about-hero-card reveal">
+          <div class="about-intro">
+            <h3>Precision Atmospheric Intelligence, Built for Clarity</h3>
+            <p>
+              Weather Dashboard transforms complex meteorological telemetry into an intuitive, responsive, and visually refined experience. Whether planning your daily commute, tracking air quality, or analyzing multi-day temperature patterns across the globe, every metric is delivered in real time without clutter.
+            </p>
+          </div>
+
+          <div class="about-features-grid">
+            <div class="about-feature-item">
+              <div class="feature-icon icon-sky">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+              </div>
+              <h4>Real-Time Weather Information</h4>
+              <p>Live atmospheric conditions, local timestamps, feels-like temperatures, and dynamic weather-reactive themes.</p>
+            </div>
+
+            <div class="about-feature-item">
+              <div class="feature-icon icon-purple">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>
+              </div>
+              <h4>Global City Search</h4>
+              <p>Instant debounced autocomplete across hundreds of thousands of cities plus one-tap GPS geolocation.</p>
+            </div>
+
+            <div class="about-feature-item">
+              <div class="feature-icon icon-amber">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+              </div>
+              <h4>Multi-Horizon Forecasting</h4>
+              <p>24-hour horizontal hourly cards with precipitation odds alongside an extended 5-day high/low breakdown.</p>
+            </div>
+
+            <div class="about-feature-item">
+              <div class="feature-icon icon-emerald">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
+              </div>
+              <h4>Weather Analytics</h4>
+              <p>Interactive Chart.js trend visualizations for temperature curves, humidity cycles, and 5-day comparisons.</p>
+            </div>
+
+            <div class="about-feature-item">
+              <div class="feature-icon icon-rose">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path></svg>
+              </div>
+              <h4>User-Friendly Experience</h4>
+              <p>Responsive mobile-first ergonomics, Dark/Light modes, instant °C/°F switching, and built-in community feedback.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- FOOTER -->
+  <footer class="footer">
+    <div class="container footer-grid">
+      <div class="footer-brand">
+        <a href="#home" class="brand-logo">
+          <span class="logo-text">Weather<span class="accent">Dashboard</span></span>
+        </a>
+        <p>
+          Modern atmospheric forecasting and analytics platform powered by live global meteorological &amp; air quality data.
+        </p>
+      </div>
+
+      <div class="footer-links-group">
+        <h4>Quick Links</h4>
+        <ul>
+          <li><a href="#home">Home</a></li>
+          <li><a href="#forecast">Forecast</a></li>
+          <li><a href="#details">Weather Details</a></li>
+          <li><a href="#about">About</a></li>
+        </ul>
+      </div>
+
+      <div class="footer-links-group">
+        <h4>Community &amp; Code</h4>
+        <ul>
+          <li><button type="button" class="footer-link-btn" id="openFeedbackFooterBtn">Submit Feedback</button></li>
+          <li><a href="#feedback">Read Reviews</a></li>
+          <li><a href="https://github.com/" target="_blank" rel="noopener noreferrer">GitHub Repository</a></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="container footer-bottom">
+      <p>&copy; <span id="copyrightYear">2026</span> Weather Dashboard. All rights reserved.</p>
+      <button type="button" class="back-to-top" id="backToTopBtn" aria-label="Back to top">
+        <span>Back to top</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
+          <polyline points="18 15 12 9 6 15"></polyline>
+        </svg>
+      </button>
+    </div>
+  </footer>
+
+  <!-- FLOATING FEEDBACK BUTTON -->
+  <button type="button" class="floating-feedback-btn" id="floatingFeedbackBtn" aria-label="Open Feedback Form">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+    </svg>
+    <span>Feedback</span>
+  </button>
+
+  <!-- FEEDBACK SUBMISSION MODAL -->
+  <div class="modal-overlay hidden" id="feedbackModal" role="dialog" aria-modal="true" aria-labelledby="feedbackModalTitle">
+    <div class="modal-card glass-card">
+      <button type="button" class="modal-close-btn" id="closeFeedbackModalBtn" aria-label="Close modal">&times;</button>
+
+      <!-- Form View -->
+      <div id="feedbackFormView">
+        <div class="modal-header">
+          <span class="section-eyebrow">We Value Your Input</span>
+          <h2 id="feedbackModalTitle">Share Your Feedback</h2>
+          <p>Help us improve Weather Dashboard. Email is optional and never displayed publicly.</p>
+        </div>
+
+        <form id="feedbackForm" novalidate>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="fbName">Name <span class="optional">(optional)</span></label>
+              <input type="text" id="fbName" name="name" maxlength="60" placeholder="Your name" />
+            </div>
+            <div class="form-group">
+              <label for="fbEmail">Email <span class="optional">(optional, kept private)</span></label>
+              <input type="email" id="fbEmail" name="email" maxlength="100" placeholder="you@example.com" />
+              <span class="field-error" id="fbEmailError"></span>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="fbCategory">Feedback Category <span class="required">*</span></label>
+            <select id="fbCategory" name="category" required>
+              <option value="General Feedback">General Feedback</option>
+              <option value="Bug Report">Bug Report</option>
+              <option value="UI/UX Suggestion">UI/UX Suggestion</option>
+              <option value="Feature Request">Feature Request</option>
+              <option value="Weather Data Issue">Weather Data Issue</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label>Star Rating <span class="required">*</span></label>
+            <div class="star-rating-input" id="starRatingInput" role="radiogroup" aria-label="Star rating">
+              <button type="button" class="star-btn" data-rating="1" aria-label="1 Star">★</button>
+              <button type="button" class="star-btn" data-rating="2" aria-label="2 Stars">★</button>
+              <button type="button" class="star-btn" data-rating="3" aria-label="3 Stars">★</button>
+              <button type="button" class="star-btn" data-rating="4" aria-label="4 Stars">★</button>
+              <button type="button" class="star-btn" data-rating="5" aria-label="5 Stars">★</button>
+              <span class="rating-hint" id="ratingHint">Select a rating</span>
+            </div>
+            <span class="field-error" id="fbRatingError"></span>
+          </div>
+
+          <div class="form-group">
+            <div class="label-row">
+              <label for="fbMessage">Feedback Message <span class="required">*</span></label>
+              <span class="char-counter" id="fbCharCounter">0 / 1000</span>
+            </div>
+            <textarea
+              id="fbMessage"
+              name="message"
+              rows="4"
+              minlength="10"
+              maxlength="1000"
+              placeholder="Tell us what you love, what broke, or what we should build next (min. 10 characters)..."
+              required
+            ></textarea>
+            <span class="field-error" id="fbMessageError"></span>
+          </div>
+
+          <div class="form-alert hidden" id="fbFormAlert" role="alert"></div>
+
+          <div class="modal-actions">
+            <button type="button" class="btn btn-glass" id="cancelFeedbackBtn">Cancel</button>
+            <button type="submit" class="btn btn-primary" id="submitFeedbackBtn">
+              <span class="btn-text">Submit Feedback</span>
+              <span class="btn-spinner hidden" aria-hidden="true"></span>
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Success Animation View -->
+      <div class="feedback-success-view hidden" id="feedbackSuccessView">
+        <div class="success-checkmark">
+          <svg viewBox="0 0 52 52">
+            <circle class="checkmark-circle" cx="26" cy="26" r="24" fill="none" />
+            <path class="checkmark-check" fill="none" d="M14.1 27.2l7.1 7.2 16.7-16.8" />
+          </svg>
+        </div>
+        <h3>Thank you for your feedback!</h3>
+        <p>Your submission has been recorded and now appears in our community reviews.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ADMIN LOGIN MODAL -->
+  <div class="modal-overlay hidden" id="adminModal" role="dialog" aria-modal="true" aria-labelledby="adminModalTitle">
+    <div class="modal-card glass-card modal-card-sm">
+      <button type="button" class="modal-close-btn" id="closeAdminModalBtn" aria-label="Close admin modal">&times;</button>
+      <div class="modal-header">
+        <span class="section-eyebrow">Feedback Moderation</span>
+        <h2 id="adminModalTitle">Admin Verification</h2>
+        <p>Enter your admin passkey to moderate and remove inappropriate feedback submissions.</p>
+      </div>
+      <form id="adminLoginForm">
+        <div class="form-group">
+          <label for="adminPasskey">Admin Passkey</label>
+          <input type="password" id="adminPasskey" placeholder="Enter admin passkey" required />
+          <span class="field-error" id="adminAuthError"></span>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-glass" id="cancelAdminBtn">Cancel</button>
+          <button type="submit" class="btn btn-primary">Unlock Admin Mode</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Application Scripts -->
+  <script src="js/weather.js" defer></script>
+  <script src="js/feedback.js" defer></script>
+  <script src="js/main.js" defer></script>
+</body>
+</html>
