@@ -1,7 +1,6 @@
 /**
  * Weather Module — Live Open-Meteo Forecast, Air Quality & Geocoding Integration
- * Zero exposed API keys required; supports global autocomplete, GPS geolocation,
- * dynamic weather-reactive themes, °C/°F unit conversion, and Chart.js analytics.
+ * FIXED: Search autocomplete, error handling, null-safe rendering
  */
 const WeatherApp = (() => {
   const DEFAULT_LOCATION = {
@@ -58,6 +57,12 @@ const WeatherApp = (() => {
 
   function getWmoInfo(code) {
     return WMO_CODES[code] || { label: 'Clear Sky', mood: 'sunny', icon: 'sun' };
+  }
+
+  function escapeHtml(str) {
+    return String(str || '').replace(/[&<>"']/g, (m) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+    }[m]));
   }
 
   function convertTemp(tempC) {
@@ -298,34 +303,53 @@ const WeatherApp = (() => {
     const { current, daily, hourly, timezone } = state.weatherData;
     const info = getWmoInfo(current.weather_code);
 
-    // Dynamic weather-dependent background
     document.documentElement.setAttribute('data-weather', info.mood);
     applyWeatherParticles(info.mood);
 
     const locParts = [state.location.name, state.location.country].filter(Boolean);
-    document.getElementById('currentCity').textContent = locParts.join(', ');
+    const cityEl = document.getElementById('currentCity');
+    if (cityEl) cityEl.textContent = locParts.join(', ');
     updateLocalClock(timezone);
 
-    document.getElementById('currentConditionText').textContent = info.label;
-    document.getElementById('currentTemp').textContent = `${convertTemp(current.temperature_2m)}°`;
-    document.getElementById('feelsLikeTemp').textContent = `${convertTemp(current.apparent_temperature)}°${state.unit}`;
-    document.getElementById('todayHigh').textContent = `${convertTemp(daily.temperature_2m_max[0])}°`;
-    document.getElementById('todayLow').textContent = `${convertTemp(daily.temperature_2m_min[0])}°`;
+    const condEl = document.getElementById('currentConditionText');
+    if (condEl) condEl.textContent = info.label;
+
+    const tempEl = document.getElementById('currentTemp');
+    if (tempEl) tempEl.textContent = `${convertTemp(current.temperature_2m)}°`;
+
+    const feelsEl = document.getElementById('feelsLikeTemp');
+    if (feelsEl) feelsEl.textContent = `${convertTemp(current.apparent_temperature)}°${state.unit}`;
+
+    const highEl = document.getElementById('todayHigh');
+    if (highEl) highEl.textContent = `${convertTemp(daily.temperature_2m_max[0])}°`;
+
+    const lowEl = document.getElementById('todayLow');
+    if (lowEl) lowEl.textContent = `${convertTemp(daily.temperature_2m_min[0])}°`;
 
     const hourIdx = getCurrentHourIndex(hourly.time, current.time);
     const rainProb = hourly.precipitation_probability?.[hourIdx] ?? daily.precipitation_probability_max?.[0] ?? 0;
     const aqiVal = state.aqiData?.current?.us_aqi ?? null;
     const aqiInfo = getAqiInfo(aqiVal);
 
-    document.getElementById('quickRainChance').textContent = `${rainProb}%`;
-    document.getElementById('quickWind').textContent = formatWind(current.wind_speed_10m);
-    document.getElementById('quickHumidity').textContent = `${current.relative_humidity_2m}%`;
-    document.getElementById('quickAqi').textContent = aqiVal !== null ? `${aqiVal} (${aqiInfo.desc.split('—')[0].trim()})` : 'N/A';
+    const rainEl = document.getElementById('quickRainChance');
+    if (rainEl) rainEl.textContent = `${rainProb}%`;
 
-    document.getElementById('weatherSummaryLine').textContent =
-      `Currently ${info.label.toLowerCase()} with winds at ${formatWind(current.wind_speed_10m)} from the ${degreesToCompass(current.wind_direction_10m)} and a ${rainProb}% chance of precipitation.`;
+    const windEl = document.getElementById('quickWind');
+    if (windEl) windEl.textContent = formatWind(current.wind_speed_10m);
 
-    document.getElementById('currentWeatherIcon').innerHTML = getWeatherSvg(info.icon, current.is_day);
+    const humEl = document.getElementById('quickHumidity');
+    if (humEl) humEl.textContent = `${current.relative_humidity_2m}%`;
+
+    const aqiEl = document.getElementById('quickAqi');
+    if (aqiEl) aqiEl.textContent = aqiVal !== null ? `${aqiVal} (${aqiInfo.desc.split('—')[0].trim()})` : 'N/A';
+
+    const summaryEl = document.getElementById('weatherSummaryLine');
+    if (summaryEl) {
+      summaryEl.textContent = `Currently ${info.label.toLowerCase()} with winds at ${formatWind(current.wind_speed_10m)} from the ${degreesToCompass(current.wind_direction_10m)} and a ${rainProb}% chance of precipitation.`;
+    }
+
+    const iconEl = document.getElementById('currentWeatherIcon');
+    if (iconEl) iconEl.innerHTML = getWeatherSvg(info.icon, current.is_day);
   }
 
   function renderDetails() {
@@ -346,31 +370,25 @@ const WeatherApp = (() => {
       return `${hr12}:${mStr} ${suffix}`;
     };
 
-    document.getElementById('detailHumidity').textContent = `${current.relative_humidity_2m}%`;
-    document.getElementById('detailHumidityDesc').textContent = getHumidityDesc(current.relative_humidity_2m);
+    const set = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
 
-    document.getElementById('detailWind').textContent = formatWind(current.wind_speed_10m);
-    document.getElementById('detailWindDesc').textContent = `Direction: ${degreesToCompass(current.wind_direction_10m)} (${Math.round(current.wind_direction_10m)}°)`;
-
-    document.getElementById('detailPressure').textContent = `${Math.round(current.surface_pressure)} hPa`;
-    document.getElementById('detailPressureDesc').textContent =
-      current.surface_pressure >= 1015 ? 'High pressure — Stable skies' : 'Lower pressure — Dynamic air';
-
-    document.getElementById('detailVisibility').textContent =
-      state.unit === 'F' ? `${(visKm * 0.621371).toFixed(1)} mi` : `${visKm} km`;
-    document.getElementById('detailVisibilityDesc').textContent =
-      visKm >= 10 ? 'Crystal clear view' : visKm >= 5 ? 'Moderate visibility' : 'Reduced haze or mist';
-
-    document.getElementById('detailUv').textContent = Number(uvCurrent).toFixed(1);
-    document.getElementById('detailUvDesc').textContent = getUvLabel(uvCurrent);
-
-    document.getElementById('detailSunrise').textContent = formatClock(daily.sunrise?.[0]);
-    document.getElementById('detailSunset').textContent = formatClock(daily.sunset?.[0]);
+    set('detailHumidity', `${current.relative_humidity_2m}%`);
+    set('detailHumidityDesc', getHumidityDesc(current.relative_humidity_2m));
+    set('detailWind', formatWind(current.wind_speed_10m));
+    set('detailWindDesc', `Direction: ${degreesToCompass(current.wind_direction_10m)} (${Math.round(current.wind_direction_10m)}°)`);
+    set('detailPressure', `${Math.round(current.surface_pressure)} hPa`);
+    set('detailPressureDesc', current.surface_pressure >= 1015 ? 'High pressure — Stable skies' : 'Lower pressure — Dynamic air');
+    set('detailVisibility', state.unit === 'F' ? `${(visKm * 0.621371).toFixed(1)} mi` : `${visKm} km`);
+    set('detailVisibilityDesc', visKm >= 10 ? 'Crystal clear view' : visKm >= 5 ? 'Moderate visibility' : 'Reduced haze or mist');
+    set('detailUv', Number(uvCurrent).toFixed(1));
+    set('detailUvDesc', getUvLabel(uvCurrent));
+    set('detailSunrise', formatClock(daily.sunrise?.[0]));
+    set('detailSunset', formatClock(daily.sunset?.[0]));
 
     const aqiVal = state.aqiData?.current?.us_aqi ?? null;
     const aqiInfo = getAqiInfo(aqiVal);
-    document.getElementById('detailAqi').textContent = aqiInfo.value;
-    document.getElementById('detailAqiDesc').textContent = aqiInfo.desc;
+    set('detailAqi', aqiInfo.value);
+    set('detailAqiDesc', aqiInfo.desc);
   }
 
   function renderHourly() {
@@ -483,7 +501,6 @@ const WeatherApp = (() => {
       },
     };
 
-    // 1. Temperature Chart
     if (charts.temperature) charts.temperature.destroy();
     const tempCtx = document.getElementById('temperatureChart')?.getContext('2d');
     if (tempCtx) {
@@ -510,7 +527,6 @@ const WeatherApp = (() => {
       });
     }
 
-    // 2. Humidity Chart
     if (charts.humidity) charts.humidity.destroy();
     const humCtx = document.getElementById('humidityChart')?.getContext('2d');
     if (humCtx) {
@@ -543,7 +559,6 @@ const WeatherApp = (() => {
       });
     }
 
-    // 3. 5-Day Weather Comparison Chart
     if (charts.comparison) charts.comparison.destroy();
     const compCtx = document.getElementById('comparisonChart')?.getContext('2d');
     if (compCtx) {
@@ -609,85 +624,163 @@ const WeatherApp = (() => {
     }
   }
 
-  // City Autocomplete Search
-  function setupSearch() {
-    const input = document.getElementById('citySearchInput');
-    const clearBtn = document.getElementById('clearSearchBtn');
-    const listEl = document.getElementById('autocompleteList');
-    if (!input || !listEl) return;
+  // ============ FIXED SEARCH ============
+function setupSearch() {
+  const input = document.getElementById('citySearchInput');
+  const clearBtn = document.getElementById('clearSearchBtn');
+  const listEl = document.getElementById('autocompleteList');
+  if (!input || !listEl) return;
 
-    let debounceTimer = null;
+  let debounceTimer = null;
+  let selectedIndex = -1;
+  let currentResults = [];
 
-    input.addEventListener('input', () => {
-      const q = input.value.trim();
-      clearBtn?.classList.toggle('hidden', q.length === 0);
+  function closeList() {
+    listEl.classList.add('hidden');
+    listEl.innerHTML = '';
+    selectedIndex = -1;
+    currentResults = [];
+  }
 
-      if (debounceTimer) clearTimeout(debounceTimer);
-      if (q.length < 2) {
-        listEl.classList.add('hidden');
-        return;
-      }
-
-      debounceTimer = setTimeout(async () => {
-        try {
-          const res = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=6&language=en&format=json`);
-          const data = await res.json();
-          const results = data.results || [];
-
-          if (!results.length) {
-            listEl.innerHTML = `<li class="autocomplete-item"><span class="autocomplete-region">No matching cities found</span></li>`;
-            listEl.classList.remove('hidden');
-            return;
-          }
-
-          listEl.innerHTML = results
-            .map(
-              (r, idx) => `
-              <li class="autocomplete-item" role="option" data-idx="${idx}">
-                <span class="autocomplete-city">${escapeHtml(r.name)}</span>
-                <span class="autocomplete-region">${escapeHtml([r.admin1, r.country].filter(Boolean).join(', '))}</span>
-              </li>`
-            )
-            .join('');
-
-          listEl.querySelectorAll('.autocomplete-item').forEach((item) => {
-            item.addEventListener('click', () => {
-              const r = results[Number(item.dataset.idx)];
-              if (!r) return;
-              input.value = `${r.name}, ${r.country || ''}`.replace(/,\s*$/, '');
-              listEl.classList.add('hidden');
-              fetchWeather({
-                name: r.name,
-                country: r.country || '',
-                admin1: r.admin1 || '',
-                latitude: r.latitude,
-                longitude: r.longitude,
-              });
-            });
-          });
-
-          listEl.classList.remove('hidden');
-        } catch (e) {
-          console.error('Autocomplete error:', e);
-        }
-      }, 280);
-    });
-
-    clearBtn?.addEventListener('click', () => {
-      input.value = '';
-      clearBtn.classList.add('hidden');
-      listEl.classList.add('hidden');
-      input.focus();
-    });
-
-    document.addEventListener('click', (e) => {
-      if (!e.target.closest('.search-box-wrapper')) {
-        listEl.classList.add('hidden');
-      }
+  function selectCity(r) {
+    if (!r) return;
+    input.value = `${r.name}, ${r.country || ''}`.replace(/,\s*$/, '');
+    closeList();
+    fetchWeather({
+      name: r.name,
+      country: r.country || '',
+      admin1: r.admin1 || '',
+      latitude: r.latitude,
+      longitude: r.longitude,
     });
   }
 
-  // Browser Geolocation + Reverse Geocoding
+  function renderResults(results) {
+    currentResults = results;
+    selectedIndex = -1;
+
+    if (!results.length) {
+      listEl.innerHTML = `<li class="autocomplete-item"><span class="autocomplete-region">No matching cities found</span></li>`;
+      listEl.classList.remove('hidden');
+      return;
+    }
+
+    listEl.innerHTML = results
+      .map(
+        (r, idx) => `
+        <li class="autocomplete-item" role="option" data-idx="${idx}">
+          <span class="autocomplete-city">${escapeHtml(r.name)}</span>
+          <span class="autocomplete-region">${escapeHtml([r.admin1, r.country].filter(Boolean).join(', '))}</span>
+        </li>`
+      )
+      .join('');
+
+    listEl.querySelectorAll('.autocomplete-item').forEach((item) => {
+      item.addEventListener('mousedown', (e) => {
+        // mousedown use kiya taaki blur se pehle click register ho
+        e.preventDefault();
+        const r = results[Number(item.dataset.idx)];
+        if (r) selectCity(r);
+      });
+    });
+
+    listEl.classList.remove('hidden');
+  }
+
+  async function searchCities(q) {
+    listEl.innerHTML = `<li class="autocomplete-item"><span class="autocomplete-region">Searching...</span></li>`;
+    listEl.classList.remove('hidden');
+
+    try {
+      const res = await fetch(
+        `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=6&language=en&format=json`
+      );
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      const results = data.results || [];
+      renderResults(results);
+      return results;
+    } catch (e) {
+      console.error('Autocomplete error:', e);
+      listEl.innerHTML = `<li class="autocomplete-item"><span class="autocomplete-region">Search failed — check internet / run via Live Server</span></li>`;
+      listEl.classList.remove('hidden');
+      return [];
+    }
+  }
+
+  input.addEventListener('input', () => {
+    const q = input.value.trim();
+    clearBtn?.classList.toggle('hidden', q.length === 0);
+
+    if (debounceTimer) clearTimeout(debounceTimer);
+
+    if (q.length < 2) {
+      closeList();
+      return;
+    }
+
+    debounceTimer = setTimeout(() => searchCities(q), 280);
+  });
+
+  input.addEventListener('keydown', async (e) => {
+    const items = listEl.querySelectorAll('.autocomplete-item[data-idx]');
+
+    if (e.key === 'ArrowDown' && items.length) {
+      e.preventDefault();
+      selectedIndex = Math.min(selectedIndex + 1, items.length - 1);
+    } else if (e.key === 'ArrowUp' && items.length) {
+      e.preventDefault();
+      selectedIndex = Math.max(selectedIndex - 1, 0);
+    } else if (e.key === 'Escape') {
+      closeList();
+      return;
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+
+      // 1) Agar dropdown me koi item selected hai to wo load karo
+      if (selectedIndex >= 0 && currentResults[selectedIndex]) {
+        selectCity(currentResults[selectedIndex]);
+        return;
+      }
+
+      // 2) Agar dropdown me results hain to pehla result load karo
+      if (currentResults.length > 0) {
+        selectCity(currentResults[0]);
+        return;
+      }
+
+      // 3) Warna direct search karo aur first result load karo
+      const q = input.value.trim();
+      if (q.length >= 2) {
+        const results = await searchCities(q);
+        if (results.length > 0) {
+          selectCity(results[0]);
+        }
+      }
+      return;
+    } else {
+      return;
+    }
+
+    items.forEach((it, i) => it.classList.toggle('selected', i === selectedIndex));
+    items[selectedIndex]?.scrollIntoView({ block: 'nearest' });
+  });
+
+  clearBtn?.addEventListener('click', () => {
+    input.value = '';
+    clearBtn.classList.add('hidden');
+    closeList();
+    input.focus();
+  });
+
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('.search-box-wrapper')) {
+      closeList();
+    }
+  });
+}
+
+  // ============ GEOLOCATION ============
   function setupGeolocation() {
     const btn = document.getElementById('locateMeBtn');
     if (!btn) return;
@@ -719,7 +812,7 @@ const WeatherApp = (() => {
               country = rev.countryName || '';
             }
           } catch {
-            // Fall back to coordinate label gracefully
+            // fallback
           }
 
           span.textContent = originalText;
@@ -767,12 +860,6 @@ const WeatherApp = (() => {
     document.getElementById('hourlyNextBtn')?.addEventListener('click', () => {
       strip?.scrollBy({ left: 320, behavior: 'smooth' });
     });
-  }
-
-  function escapeHtml(str) {
-    return String(str || '').replace(/[&<>"']/g, (m) => ({
-      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
-    }[m]));
   }
 
   function init() {
